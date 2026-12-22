@@ -1,0 +1,5 @@
+# Optional: scheduled backups and checks by cron, as an alternative to the agent's own schedule.
+# Copy to /etc/cron.d/sentinel-backup and adjust the paths. Runs as the user that owns the protected folders.
+# Every 15 minutes: back up. Every hour: verify every backup copy.
+*/15 * * * * sentinel cd /opt/sentinel && PYTHONPATH=src .venv/bin/python -m sentinel.agent.dataguard --config /etc/sentinel/agent.json backup >> /var/log/sentinel-backup.log 2>&1
+7 * * * *    sentinel cd /opt/sentinel && PYTHONPATH=src .venv/bin/python -m sentinel.agent.dataguard --config /etc/sentinel/agent.json verify >> /var/log/sentinel-backup.log 2>&1

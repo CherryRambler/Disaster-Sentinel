@@ -1,0 +1,13 @@
+.env
+.git
+data
+deploy/certs
+models/cache
+reports
+tests
+eval
+**/__pycache__
+.venv
+.node-token
+agent.json
+agent.json.old

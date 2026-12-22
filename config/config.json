@@ -1,0 +1,452 @@
+{
+  "profile_version": "2.0.0",
+  "detection": {
+    "window": 720,
+    "min_samples": 60,
+    "z_threshold": 3.0,
+    "min_std": 2.0,
+    "consecutive": 3,
+    "adapt_after": 360,
+    "refire_every": 12,
+    "max_gap_s": 60,
+    "metrics": {
+      "cpu": {
+        "floor": 70.0,
+        "ceiling": 97.0
+      },
+      "mem": {
+        "floor": 80.0,
+        "ceiling": 95.0
+      },
+      "disk": {
+        "floor": 85.0,
+        "ceiling": 95.0
+      }
+    }
+  },
+  "signatures": [
+    {
+      "name": "breach_keyword",
+      "class": "breach",
+      "strength": "hard",
+      "pattern": "\\bBREACH\\b",
+      "ignore_case": false
+    },
+    {
+      "name": "breakin_attempt",
+      "class": "breach",
+      "strength": "hard",
+      "pattern": "POSSIBLE BREAK-IN ATTEMPT",
+      "ignore_case": true
+    },
+    {
+      "name": "rootkit_warning",
+      "class": "breach",
+      "strength": "hard",
+      "pattern": "\\brootkit\\b.*\\b(found|detected|warning)\\b",
+      "ignore_case": true
+    },
+    {
+      "name": "critical_keyword",
+      "class": "critical",
+      "strength": "hard",
+      "pattern": "\\bCRITICAL\\b",
+      "ignore_case": false
+    },
+    {
+      "name": "kernel_panic",
+      "class": "critical",
+      "strength": "hard",
+      "pattern": "\\bkernel panic\\b",
+      "ignore_case": true
+    },
+    {
+      "name": "oom_kill",
+      "class": "critical",
+      "strength": "hard",
+      "pattern": "Out of memory: Kill(ed)? process",
+      "ignore_case": true
+    },
+    {
+      "name": "disk_io_error",
+      "class": "critical",
+      "strength": "hard",
+      "pattern": "(\\bI/O error\\b|EXT4-fs error|XFS .*Corruption|Buffer I/O error)",
+      "ignore_case": true
+    },
+    {
+      "name": "hardware_error",
+      "class": "critical",
+      "strength": "hard",
+      "pattern": "(Hardware Error|Machine check events logged|temperature above threshold)",
+      "ignore_case": true
+    },
+    {
+      "name": "ssh_auth_failed",
+      "class": "auth_failed",
+      "strength": "weak",
+      "pattern": "(Failed password for|authentication failure;.*rhost=)",
+      "ignore_case": true
+    },
+    {
+      "name": "service_failed",
+      "class": "failed",
+      "strength": "weak",
+      "pattern": "(\\bFAILED\\b|Failed to start|\\.service: Failed|\\.service: Main process exited, code=(exited|killed), status=[1-9])",
+      "ignore_case": false
+    },
+    {
+      "name": "ransom_note",
+      "class": "breach",
+      "strength": "hard",
+      "pattern": "(your files (have been|are) encrypted|pay .* bitcoin to decrypt)",
+      "ignore_case": true
+    }
+  ],
+  "self_log_tags": [
+    "sentinel-agent",
+    "sentinel-recovery"
+  ],
+  "correlation": {
+    "window_s": 600,
+    "corroboration_s": 300,
+    "sustained_s": 300,
+    "brute_force_count": 8,
+    "service_failed_count": 3,
+    "heartbeat_silent_s": 60,
+    "auto_resolve_s": 900,
+    "hazard_watch_severity": "severe"
+  },
+  "playbooks": {
+    "cyber_breach": {
+      "certin_type": "Compromise of critical systems/information",
+      "escalate": true,
+      "steps": [
+        {
+          "action": "preserve_evidence",
+          "auto": true
+        }
+      ]
+    },
+    "brute_force": {
+      "certin_type": "Unauthorized access of IT systems/data",
+      "escalate": false,
+      "steps": [
+        {
+          "action": "preserve_evidence",
+          "auto": true
+        },
+        {
+          "action": "isolate_ip",
+          "arg_from": "ip",
+          "auto": true
+        }
+      ]
+    },
+    "ransomware": {
+      "certin_type": "Malicious code attacks (virus, worm, trojan, bots, spyware, ransomware, cryptominers)",
+      "escalate": true,
+      "steps": [
+        {
+          "action": "preserve_evidence",
+          "auto": true
+        },
+        {
+          "action": "quarantine_files",
+          "auto": true
+        },
+        {
+          "action": "isolate_host",
+          "auto": false
+        },
+        {
+          "action": "restore_files",
+          "auto": false
+        }
+      ]
+    },
+    "suspicious_process": {
+      "certin_type": "Malicious code attacks (virus, worm, trojan, bots, spyware, ransomware, cryptominers)",
+      "escalate": true,
+      "steps": [
+        {
+          "action": "preserve_evidence",
+          "auto": true
+        },
+        {
+          "action": "stop_process",
+          "arg_from": "pid",
+          "auto": false
+        }
+      ]
+    },
+    "system_critical": {
+      "certin_type": null,
+      "escalate": true,
+      "steps": [
+        {
+          "action": "preserve_evidence",
+          "auto": true
+        },
+        {
+          "action": "backup_snapshot",
+          "auto": true
+        }
+      ]
+    },
+    "data_loss": {
+      "certin_type": null,
+      "escalate": false,
+      "steps": [
+        {
+          "action": "restore_files",
+          "auto": true
+        }
+      ]
+    },
+    "data_corruption": {
+      "certin_type": null,
+      "escalate": false,
+      "steps": [
+        {
+          "action": "restore_files",
+          "auto": true
+        }
+      ]
+    },
+    "database_failure": {
+      "certin_type": null,
+      "escalate": false,
+      "steps": [
+        {
+          "action": "restore_database",
+          "arg_from": "database",
+          "auto": false
+        }
+      ]
+    },
+    "service_failure": {
+      "certin_type": null,
+      "escalate": false,
+      "steps": [
+        {
+          "action": "switch_server",
+          "arg_from": "url",
+          "auto": true,
+          "optional": true
+        },
+        {
+          "action": "restart_service",
+          "arg_from": "service",
+          "auto": true
+        }
+      ]
+    },
+    "online_service_down": {
+      "certin_type": null,
+      "escalate": false,
+      "steps": [
+        {
+          "action": "switch_server",
+          "arg_from": "url",
+          "auto": true
+        }
+      ]
+    },
+    "resource_exhaustion": {
+      "certin_type": null,
+      "escalate": false,
+      "steps": [
+        {
+          "action": "clear_cache",
+          "auto": true
+        },
+        {
+          "action": "stop_process",
+          "arg_from": "top_pid",
+          "auto": false,
+          "optional": true
+        }
+      ]
+    },
+    "storage_pressure": {
+      "certin_type": null,
+      "escalate": false,
+      "steps": [
+        {
+          "action": "clear_cache",
+          "auto": true
+        }
+      ]
+    },
+    "network_outage": {
+      "certin_type": null,
+      "escalate": true,
+      "steps": []
+    },
+    "node_unreachable": {
+      "certin_type": null,
+      "escalate": false,
+      "steps": []
+    },
+    "hazard_infrastructure": {
+      "certin_type": null,
+      "escalate": true,
+      "steps": [
+        {
+          "action": "backup_snapshot",
+          "auto": true
+        },
+        {
+          "action": "verify_backups",
+          "auto": true
+        }
+      ]
+    },
+    "hazard_watch": {
+      "certin_type": null,
+      "escalate": false,
+      "steps": [
+        {
+          "action": "backup_snapshot",
+          "auto": true
+        },
+        {
+          "action": "verify_backups",
+          "auto": true
+        }
+      ]
+    }
+  },
+  "recovery": {
+    "action_ttl_s": 900,
+    "cooldown_s": 600,
+    "max_attempts_per_incident": 2
+  },
+  "compliance": {
+    "report_deadline_hours": 6,
+    "retention_days": 180,
+    "max_clock_skew_s": 5,
+    "anchor_every_s": 3600
+  },
+  "hazards": {
+    "usgs_url": "https://earthquake.usgs.gov/earthquakes/feed/v1.0/summary/2.5_day.geojson",
+    "sachet_url": "https://sachet.ndma.gov.in/cap_public_website/rss/rss_india.xml",
+    "poll_s": 300,
+    "usgs_min_magnitude": 4.0,
+    "hazard_ttl_h": 24,
+    "sachet_max_cap_fetch": 40
+  },
+  "verification": {
+    "corroboration_km": 300,
+    "corroboration_hours": 72
+  },
+  "categories": {
+    "cyber_breach": {
+      "family": "man_made",
+      "base_risk": 70,
+      "label": "Security breach"
+    },
+    "brute_force": {
+      "family": "man_made",
+      "base_risk": 55,
+      "label": "Password guessing attack"
+    },
+    "ransomware": {
+      "family": "man_made",
+      "base_risk": 85,
+      "label": "Ransomware attack"
+    },
+    "suspicious_process": {
+      "family": "man_made",
+      "base_risk": 55,
+      "label": "Suspicious process"
+    },
+    "data_loss": {
+      "family": "man_made",
+      "base_risk": 35,
+      "label": "File deletion"
+    },
+    "data_corruption": {
+      "family": "man_made",
+      "base_risk": 40,
+      "label": "File corruption"
+    },
+    "system_critical": {
+      "family": "infrastructure",
+      "base_risk": 60,
+      "label": "Critical system fault"
+    },
+    "database_failure": {
+      "family": "infrastructure",
+      "base_risk": 55,
+      "label": "Database failure"
+    },
+    "service_failure": {
+      "family": "infrastructure",
+      "base_risk": 40,
+      "label": "Service failure"
+    },
+    "online_service_down": {
+      "family": "infrastructure",
+      "base_risk": 45,
+      "label": "Online service down"
+    },
+    "resource_exhaustion": {
+      "family": "infrastructure",
+      "base_risk": 35,
+      "label": "Resource exhaustion"
+    },
+    "storage_pressure": {
+      "family": "infrastructure",
+      "base_risk": 35,
+      "label": "Storage nearly full"
+    },
+    "network_outage": {
+      "family": "infrastructure",
+      "base_risk": 45,
+      "label": "Network outage"
+    },
+    "node_unreachable": {
+      "family": "infrastructure",
+      "base_risk": 40,
+      "label": "Server unreachable"
+    },
+    "hazard_infrastructure": {
+      "family": "natural",
+      "base_risk": 60,
+      "label": "Natural hazard affecting systems"
+    },
+    "hazard_watch": {
+      "family": "natural",
+      "base_risk": 35,
+      "label": "Natural hazard warning"
+    },
+    "isolated_signal": {
+      "family": "infrastructure",
+      "base_risk": 10,
+      "label": "Minor observation"
+    }
+  },
+  "severity_bands": {
+    "medium": 25,
+    "high": 50,
+    "critical": 75
+  },
+  "alerts": {
+    "external_min_severity": "HIGH",
+    "recovery_updates": true
+  },
+  "anomaly_ml": {
+    "enabled": true,
+    "min_samples": 120,
+    "retrain_every": 360,
+    "contamination": 0.01,
+    "consecutive": 3
+  },
+  "critical_auto_actions": [
+    "preserve_evidence",
+    "backup_snapshot",
+    "quarantine_files"
+  ]
+}

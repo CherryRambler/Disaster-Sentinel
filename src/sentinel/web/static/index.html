@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Disaster Sentinel</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <main id="login" class="login" hidden>
+    <form id="login-form">
+      <h1>Disaster Sentinel</h1>
+      <p class="muted small">Disaster monitoring, identification and recovery</p>
+      <label for="password">Operator password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <button type="submit">Sign in</button>
+      <p id="login-error" class="error" role="alert"></p>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <header class="top">
+      <div class="brand">
+        <h1>Disaster Sentinel</h1>
+        <select id="node-filter" aria-label="Choose a node"></select>
+      </div>
+      <nav aria-label="Sections">
+        <button class="tab" data-view="monitor" aria-current="page">Monitor</button>
+        <button class="tab" data-view="incidents">Incidents</button>
+        <button class="tab" data-view="resources">Resources &amp; backups</button>
+        <button class="tab" data-view="recovery">Recovery</button>
+        <button class="tab" data-view="simulations">Simulations</button>
+        <button class="tab" data-view="alerts">Alerts <span id="alert-count" class="count" hidden></span></button>
+        <button class="tab" data-view="reports">Crisis reports</button>
+        <button class="tab" data-view="compliance">Compliance</button>
+      </nav>
+      <div class="top-right">
+        <span id="monitoring" class="pill"></span>
+        <button id="logout" class="link">Sign out</button>
+      </div>
+    </header>
+
+    <!-- Monitor -->
+    <section id="view-monitor" class="view">
+      <div class="tiles">
+        <div class="tile"><span class="tile-label">CPU UTILIZATION</span><strong id="cpu" class="value blue">--</strong></div>
+        <div class="tile"><span class="tile-label">MEMORY USAGE</span><strong id="mem" class="value blue">--</strong></div>
+        <div class="tile"><span class="tile-label">DISK USAGE</span><strong id="disk" class="value blue">--</strong></div>
+        <div class="tile"><span class="tile-label">NETWORK</span><strong id="net" class="value blue">--</strong></div>
+        <div class="tile" id="threat-tile"><span class="tile-label">THREAT LEVEL</span><strong id="threat" class="value">--</strong><span id="threat-risk" class="tile-sub"></span></div>
+      </div>
+      <div class="health" id="health" aria-label="System health overview"></div>
+      <div class="monitor-grid">
+        <div class="panel middle">
+          <div id="sim-note" class="note" hidden></div>
+          <h2>Open incidents</h2>
+          <div id="incidents"></div>
+          <div id="hazards"></div>
+        </div>
+        <div class="panel side">
+          <h2>System load, last 30 minutes</h2>
+          <div class="chart-box"><canvas id="load-chart" role="img" aria-label="CPU, memory and disk use over the last 30 minutes"></canvas></div>
+          <p class="legend" id="load-legend"></p>
+          <h2>Open incidents by severity</h2>
+          <div class="chart-box short"><canvas id="severity-chart" role="img" aria-label="Number of open incidents at each severity"></canvas></div>
+          <h2>Busiest processes</h2>
+          <table class="mini" id="top-processes"><thead><tr><th>Process</th><th>PID</th><th class="num">CPU %</th><th class="num">Memory %</th></tr></thead><tbody></tbody></table>
+        </div>
+      </div>
+      <div class="terminal" id="feed" role="log" aria-label="Activity log" tabindex="0"></div>
+    </section>
+
+    <!-- Incident history -->
+    <section id="view-incidents" class="view" hidden>
+      <div class="panel">
+        <form class="filters" id="incident-filters">
+          <label>Status <select name="status"><option value="">Any</option><option value="open">Open</option><option value="resolved">Closed</option></select></label>
+          <label>Severity <select name="severity"><option value="">Any</option><option>CRITICAL</option><option>HIGH</option><option>MEDIUM</option><option>LOW</option></select></label>
+          <label>Category <select name="family"><option value="">Any</option><option value="natural">Natural</option><option value="man_made">Man-made</option><option value="infrastructure">Infrastructure</option></select></label>
+          <label class="grow">Search <input name="q" type="search" placeholder="Title or description"></label>
+          <button type="submit">Show</button>
+        </form>
+        <p id="incident-totals" class="muted small"></p>
+        <div id="incident-list"></div>
+      </div>
+    </section>
+
+    <!-- Resources and backups -->
+    <section id="view-resources" class="view" hidden>
+      <div class="panel">
+        <div class="row">
+          <div>
+            <h2>Backups</h2>
+            <p class="muted small" id="backup-schedule"></p>
+          </div>
+          <div class="actions">
+            <button data-task="backup_snapshot">Back up now</button>
+            <button data-task="verify_backups">Verify backups now</button>
+            <button data-task="accept_baseline">Accept current files as correct</button>
+          </div>
+        </div>
+        <p id="task-result" class="small" role="status"></p>
+        <div class="scroll"><table class="data" id="backup-table"><thead><tr><th>Made</th><th>Reason</th><th>Copy</th><th class="num">Files</th><th class="num">Size</th><th>Scan</th><th>Checksum</th></tr></thead><tbody></tbody></table></div>
+      </div>
+      <div class="panel">
+        <h2>Health checks</h2>
+        <p class="muted small">Everything each node checks: protected files, databases, services, websites, network, storage, processes and ransomware signs.</p>
+        <div id="resource-groups"></div>
+      </div>
+      <div class="panel">
+        <h2>Availability history</h2>
+        <div class="scroll"><table class="data" id="event-table"><thead><tr><th>Time</th><th>Resource</th><th>Change</th><th>Why</th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Recovery operations -->
+    <section id="view-recovery" class="view" hidden>
+      <div class="stats" id="recovery-stats"></div>
+      <div class="panel">
+        <div class="row">
+          <h2>Recovery history</h2>
+          <select id="recovery-status" aria-label="Filter by status">
+            <option value="">All steps</option><option value="awaiting_approval">Waiting for approval</option>
+            <option value="done">Done</option><option value="failed">Failed</option><option value="rejected">Rejected</option>
+          </select>
+        </div>
+        <div class="scroll"><table class="data" id="recovery-table"><thead><tr><th>Time</th><th>Incident</th><th>Step</th><th>Status</th><th>Check after the step</th><th></th></tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+
+    <!-- Simulations -->
+    <section id="view-simulations" class="view" hidden>
+      <div class="panel">
+        <h2>Disaster simulations</h2>
+        <p class="muted">Each simulation damages only the demonstration sandbox on the chosen node, or records a practice alert. Run one, then open Monitor to watch the system detect it, rate it, recover and verify.</p>
+        <label for="sim-node">Node</label>
+        <select id="sim-node"></select>
+        <p id="sim-message" class="small" role="status"></p>
+        <div class="cards" id="scenario-cards"></div>
+      </div>
+      <div class="panel">
+        <h2>Recent runs</h2>
+        <div id="sim-runs"></div>
+      </div>
+    </section>
+
+    <!-- Alerts -->
+    <section id="view-alerts" class="view" hidden>
+      <div class="panel">
+        <div class="row">
+          <div>
+            <h2>Alerts and notifications</h2>
+            <p class="muted small">Every alert appears here. Email, Slack and SMS copies go out for the severities set in the policy.</p>
+          </div>
+          <button id="ack-all">Acknowledge all</button>
+        </div>
+        <div id="alert-list"></div>
+      </div>
+    </section>
+
+    <!-- Crisis reports -->
+    <section id="view-reports" class="view" hidden>
+      <div class="split">
+        <form id="report-form" class="panel">
+          <h2>Assess a report</h2>
+          <p class="muted">Add a message, a photo, or both. A place name in the message lets it be checked against official alerts.</p>
+          <label for="report-text">Message</label>
+          <textarea id="report-text" rows="5" maxlength="5000" placeholder="Heavy rain caused landslides in Rishikesh, many houses damaged"></textarea>
+          <label for="report-image">Photo</label>
+          <input id="report-image" type="file" accept="image/jpeg,image/png,image/webp">
+          <button type="submit" id="report-submit">Assess report</button>
+          <p id="report-error" class="error" role="alert"></p>
+          <p id="model-note" class="muted small"></p>
+        </form>
+        <div class="panel" id="report-result"><p class="muted">The assessment appears here, with the evidence behind it.</p></div>
+      </div>
+      <div class="panel">
+        <h2>Earlier reports</h2>
+        <div id="report-list"></div>
+      </div>
+    </section>
+
+    <!-- Compliance -->
+    <section id="view-compliance" class="view" hidden>
+      <div class="panel">
+        <div class="row">
+          <div>
+            <h2>Record integrity</h2>
+            <p class="muted" id="retention"></p>
+          </div>
+          <button id="verify">Check records</button>
+        </div>
+        <p id="verify-result" role="status"></p>
+      </div>
+      <div class="panel">
+        <h2>Reportable incidents</h2>
+        <p class="muted">CERT-In asks for reports within 6 hours of noticing an incident. Drafts are prepared here. Your Point of Contact reviews and sends them to incident@cert-in.org.in.</p>
+        <div id="certin-list"></div>
+      </div>
+      <div class="panel">
+        <h2>Clock synchronisation</h2>
+        <div id="clock-list"></div>
+      </div>
+    </section>
+
+    <dialog id="report-dialog" aria-labelledby="report-dialog-title">
+      <div class="row">
+        <h2 id="report-dialog-title">Recovery report</h2>
+        <form method="dialog"><button>Close</button></form>
+      </div>
+      <div id="report-body"></div>
+    </dialog>
+  </div>
+  <script src="/static/vendor/chart.umd.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>

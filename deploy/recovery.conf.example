@@ -1,0 +1,7 @@
+# /etc/sentinel/recovery.conf. Must be owned by root, or recovery.sh ignores it.
+# Space-separated paths.
+BACKUP_PATHS="/etc"
+CACHE_DIRS=""
+LOG_PATHS="/var/log/syslog /var/log/auth.log"
+EVIDENCE_DIR=/var/lib/sentinel/evidence
+BACKUP_DIR=/var/lib/sentinel/backups
