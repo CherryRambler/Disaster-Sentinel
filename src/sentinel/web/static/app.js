@@ -104,7 +104,8 @@ function localStoreSet(key, value) { try { localStorage.setItem(key, value); } c
 function nodeQuery(prefix = "?") { return selectedNode ? `${prefix}node=${encodeURIComponent(selectedNode)}` : ""; }
 
 function chip(text, cls) { return el("span", { class: `chip ${cls || ""}` }, text); }
-function severityChip(sev) { return chip(sev, `sev ${sev}`); }
+const SEVERITY_LABELS = { CRITICAL: "Critical", HIGH: "High", MEDIUM: "Medium", LOW: "Low" };
+function severityChip(sev) { return chip(SEVERITY_LABELS[sev] || sev, `sev ${sev}`); }
 function statusChip(status) { return chip(RESOURCE_STATUS[status] || status, `st ${status}`); }
 
 function riskMeter(score) {
@@ -116,11 +117,34 @@ function riskMeter(score) {
     el("span", { class: "risk-track" }, bar), el("span", { class: "risk-num" }, `Risk ${value}/100`));
 }
 
+let flashTimer = null;
 function flash(message, bad = false) {
-  $("feed").append(el("div", { class: bad ? "k-alert" : "k-ok" }, message));
+  const box = $("flash");
+  box.className = `flash ${bad ? "bad" : "ok"}`;
+  box.textContent = message;
+  box.hidden = false;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { box.hidden = true; }, 8000);
 }
 
 // Incidents ---------------------------------------------------------------------
+
+function decideButtons(action, after) {
+  const decide = (decision) => async (event) => {
+    event.currentTarget.disabled = true;
+    try {
+      await api(`/api/actions/${action.id}/${decision}`, { method: "POST" });
+    } catch (e) { flash(e.message, true); }
+    after(true);
+  };
+  return el("span", { class: "decide" },
+    el("button", { class: "approve", on: { click: decide("approve") } }, "Approve"),
+    el("button", { class: "reject", on: { click: decide("reject") } }, "Reject"));
+}
+
+function stepName(action) {
+  return `${ACTION_NAMES[action.action] || action.action}${action.target ? ` ${shortPath(action.target)}` : ""}`;
+}
 
 function renderAction(action, after) {
   const name = ACTION_NAMES[action.action] || action.action;
@@ -134,26 +158,19 @@ function renderAction(action, after) {
   if (action.status === "failed" && action.output) li.append(el("div", { class: "muted small pre" }, action.output.slice(-300)));
   if (action.status === "awaiting_approval") {
     if (action.approval_reason) li.append(el("div", { class: "muted small" }, action.approval_reason));
-    const decide = (decision) => async () => {
-      try {
-        await api(`/api/actions/${action.id}/${decision}`, { method: "POST" });
-      } catch (e) { flash(e.message, true); }
-      after();
-    };
-    li.append(el("span", { class: "decide" },
-      el("button", { class: "small-btn approve", on: { click: decide("approve") } }, "Approve"),
-      el("button", { class: "small-btn", on: { click: decide("reject") } }, "Reject")));
+    li.append(decideButtons(action, after));
   }
   return li;
 }
 
-function renderIncident(inc, after) {
+// The full record of one incident. withHead is false where the title is already on screen.
+function renderIncident(inc, after, withHead = true) {
   const certin = inc.certin;
-  const head = el("div", { class: "incident-head" },
+  const head = withHead ? el("div", { class: "incident-head" },
     el("h3", {}, `#${inc.id} ${inc.title}`),
     severityChip(inc.severity), chip(inc.family_label || "Unclassified", "family"),
-    inc.risk_score !== null && inc.risk_score !== undefined ? riskMeter(inc.risk_score) : null);
-  const box = el("article", { class: `incident ${inc.severity}` }, head,
+    inc.risk_score !== null && inc.risk_score !== undefined ? riskMeter(inc.risk_score) : null) : null;
+  const box = el("article", { class: "incident" }, head,
     el("p", { class: "muted small" }, `${inc.category_label} on ${inc.node}, noticed ${stamp(inc.noticed_at)}${inc.status === "resolved" ? `, closed ${stamp(inc.resolved_at)}` : ""}`),
     el("p", {}, inc.summary));
   if (certin && !certin.reported_at && inc.status === "open") {
@@ -179,26 +196,23 @@ function renderIncident(inc, after) {
     box.append(el("details", { class: "factors" }, el("summary", { class: "muted small" }, "How the risk score was worked out"),
       el("ul", {}, inc.risk_factors.map((f) => el("li", { class: "small" }, f)))));
   }
-  const buttons = el("div", { class: "actions" });
-  if (!inc.acknowledged_at && inc.status === "open") {
-    buttons.append(el("button", { on: { click: async () => {
-      try { await api(`/api/incidents/${inc.id}/acknowledge`, { method: "POST" }); } catch (e) { flash(e.message, true); }
-      after();
-    } } }, "Acknowledge"));
-  } else if (inc.acknowledged_at) {
-    buttons.append(el("span", { class: "muted small ack" }, `Acknowledged by ${inc.acknowledged_by} at ${clock(inc.acknowledged_at)}`));
-  }
-  buttons.append(el("button", { on: { click: () => openRecoveryReport(inc.id) } }, "View recovery report"));
-  buttons.append(el("a", { href: `/api/incidents/${inc.id}/recovery-report?format=txt` }, "Download recovery report"));
-  if (certin) buttons.append(el("a", { href: `/api/incidents/${inc.id}/report?format=txt` }, "Download CERT-In draft"));
-  if (inc.status === "open") {
-    buttons.append(el("button", { on: { click: async () => {
-      try { await api(`/api/incidents/${inc.id}/resolve`, { method: "POST" }); } catch (e) { flash(e.message, true); }
-      after();
-    } } }, "Close incident"));
-  }
-  box.append(buttons);
+  box.append(incidentButtons(inc, after));
   return box;
+}
+
+function incidentButtons(inc, after) {
+  const send = (path) => async () => {
+    try { await api(`/api/incidents/${inc.id}/${path}`, { method: "POST" }); } catch (e) { flash(e.message, true); }
+    after(true);
+  };
+  const open = inc.status === "open";
+  return el("div", { class: "actions" },
+    open && !inc.acknowledged_at ? el("button", { on: { click: send("acknowledge") } }, "Acknowledge") : null,
+    open ? el("button", { on: { click: send("resolve") } }, "Close incident") : null,
+    el("button", { class: "link", on: { click: () => openRecoveryReport(inc.id) } }, "Recovery report"),
+    el("a", { href: `/api/incidents/${inc.id}/recovery-report?format=txt` }, "Download report"),
+    inc.certin ? el("a", { href: `/api/incidents/${inc.id}/report?format=txt` }, "Download CERT-In draft") : null,
+    inc.acknowledged_at ? el("span", { class: "small ack" }, `Acknowledged by ${inc.acknowledged_by} at ${clock(inc.acknowledged_at)}`) : null);
 }
 
 async function openRecoveryReport(id) {
@@ -242,18 +256,16 @@ async function openRecoveryReport(id) {
   }
 }
 
-// Monitor -----------------------------------------------------------------------
+// Now -----------------------------------------------------------------------
 
 const SERIES = [
-  { key: "cpu", label: "CPU", color: "#3987e5" },
-  { key: "mem", label: "Memory", color: "#d95926" },
-  { key: "disk", label: "Disk", color: "#199e70" },
+  { key: "cpu", label: "CPU", color: "#0b5a55" },
+  { key: "mem", label: "Memory", color: "#b0711a" },
+  { key: "disk", label: "Disk", color: "#6b7a77" },
 ];
-const SEVERITY_COLORS = { LOW: "#0ca30c", MEDIUM: "#fab219", HIGH: "#ec835a", CRITICAL: "#d03b3b" };
 let loadChart = null;
-let severityChart = null;
-const INK = "#c3cddb";
-const GRID = "rgba(148, 163, 184, 0.16)";
+const INK = "#4a5a57";
+const GRID = "#e3ebe9";
 
 function chartsAvailable() { return typeof window.Chart === "function"; }
 
@@ -290,145 +302,209 @@ function drawLoad(points) {
     el("span", { class: `swatch ${s.key}` }), `${s.label} ${last[s.key] === null || last[s.key] === undefined ? "" : `${last[s.key].toFixed(0)}%`}`)));
 }
 
-function drawSeverity(incidents) {
-  if (!chartsAvailable()) return;
-  const levels = ["CRITICAL", "HIGH", "MEDIUM", "LOW"];
-  const counts = levels.map((l) => incidents.filter((i) => i.severity === l).length);
-  if (!severityChart) {
-    severityChart = new Chart($("severity-chart"), {
-      type: "bar",
-      data: { labels: levels, datasets: [{ data: counts, backgroundColor: levels.map((l) => SEVERITY_COLORS[l]), borderRadius: 4, maxBarThickness: 28 }] },
-      options: {
-        indexAxis: "y", responsive: true, maintainAspectRatio: false, animation: false,
-        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (c) => ` ${c.parsed.x} open` } } },
-        scales: {
-          x: { beginAtZero: true, ticks: { color: INK, precision: 0 }, grid: { color: GRID } },
-          y: { ticks: { color: INK }, grid: { display: false } },
-        },
-      },
-    });
-  } else {
-    severityChart.data.datasets[0].data = counts;
-    severityChart.update("none");
+// The plain sentence at the top of the page: what is happening, and what it needs from you.
+const NUMBER_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"];
+function waitingSteps(inc) { return inc.actions.filter((a) => a.status === "awaiting_approval"); }
+
+function briefing(data, major) {
+  if (!data.nodes.length) return ["No nodes yet.", "Add one by following the setup guide, then start its agent."];
+  if (!data.monitoring_active && !major.length) return ["No nodes are reporting.", "The figures below are the last ones received. Check that the agent is running."];
+  if (!major.length) {
+    const problems = healthProblems(data.health);
+    if (problems.length) return [`${problems[0]}.`, "No incident is open for this yet."];
+    return ["Nothing needs attention.", "Every node is being watched, and no incident above low severity is open."];
   }
+  const top = major[0];
+  const steps = (n, where) => ` ${NUMBER_WORDS[n] || n} ${n === 1 ? "step" : "steps"}${where} ${n === 1 ? "needs" : "need"} your approval.`;
+  const here = waitingSteps(top).length;
+  const elsewhere = major.slice(1).reduce((sum, i) => sum + waitingSteps(i).length, 0);
+  const ask = here ? steps(here, "") : elsewhere ? steps(elsewhere, " in other incidents") : top.recovered_at ? " Recovery is complete." : "";
+  return [`${top.category_label} on ${top.node}.${ask}`, top.summary];
 }
 
-function healthItem(label, value, state) {
-  return el("div", { class: `hitem ${state}` }, el("span", { class: "hlabel" }, label), el("strong", {}, value));
+// The most serious open incident, with its decisions first and everything else one click away.
+function renderFeature(inc, after) {
+  const waiting = waitingSteps(inc);
+  const others = inc.actions.filter((a) => a.status !== "awaiting_approval");
+  const allDone = others.length > 0 && others.every((a) => a.status === "done");
+  const certin = inc.certin && !inc.certin.reported_at && inc.certin.seconds_left !== null ? inc.certin : null;
+
+  const main = el("div", { class: "feature-main" },
+    el("div", { class: "feature-head" },
+      el("h2", {}, inc.title),
+      el("span", { class: "feature-level" }, `${SEVERITY_LABELS[inc.severity]}${inc.risk_score === null ? "" : `, risk ${inc.risk_score} of 100`}`)),
+    waiting.map((a) => el("div", { class: "decision" },
+      el("div", { class: "decision-text" }, el("h3", {}, stepName(a)), a.approval_reason ? el("p", {}, a.approval_reason) : null),
+      decideButtons(a, after))),
+    waiting.length ? null : el("p", {}, inc.recovery_outcome || "Nothing is waiting for your approval."),
+    inc.escalated ? el("p", { class: "strong" }, "The response team has been asked to review this.") : null,
+    incidentButtons(inc, after));
+
+  const side = el("div", { class: "feature-side" },
+    el("div", {},
+      el("h3", {}, allDone ? "Already done for you" : "Recovery so far"),
+      others.length ? el("ul", {}, others.map((a) => el("li", {},
+        el("span", {}, stepName(a)),
+        el("span", { class: "step-state" }, a.status === "done" ? `${clock(a.finished_at).slice(0, 5)}${a.simulated ? ", simulated" : ""}`
+          : a.status === "pending" ? "Waiting" : (STATUS_NAMES[a.status] || a.status).split(",")[0]))))
+        : el("p", {}, inc.actions.length ? "Nothing has run yet." : "No automatic recovery applies to this incident.")),
+    certin ? el("div", {}, el("div", { class: "figure" }, timeLeft(certin.seconds_left).replace(/ (left|overdue)$/, "")),
+      el("p", {}, certin.seconds_left < 0 ? "overdue for the CERT-In report" : "left to send the CERT-In report"))
+      : inc.actions.length ? el("div", {}, el("div", { class: "figure" }, `${inc.progress.done} of ${inc.progress.total}`), el("p", {}, "recovery steps finished"))
+        : null);
+
+  return el("div", { class: "feature-wrap" },
+    el("article", { class: `feature ${inc.severity}` }, main, side),
+    keepOpen(`detail-${inc.id}`, el("details", { class: "more" }, el("summary", {}, "Why it was flagged, and every step"), renderDetail(inc, after))));
 }
 
-function renderHealth(h, views) {
-  const box = $("health");
-  const part = (k, word) => {
-    const x = h[k];
-    if (!x || !x.total) return null;
-    const state = x.bad ? "bad" : "good";
-    return healthItem(word, `${x.ok}/${x.total} OK`, state);
-  };
-  const items = [
-    part("service", "Services"), part("url", "Websites"), part("file", "Protected files"),
-    part("database", "Databases"), part("network", "Network links"), part("storage", "Storage"),
-  ];
-  const procs = h.process;
-  items.push(healthItem("Suspicious processes", procs && procs.bad ? String(procs.bad) : "None", procs && procs.bad ? "bad" : "good"));
-  if (h.backup) {
-    const ok = h.backup.clean && h.backup.verify_ok !== false;
-    items.push(healthItem("Latest backup", `${clock(h.backup.created_at)}${ok ? ", clean, verified" : ", check needed"}`, ok ? "good" : "bad"));
-  } else {
-    items.push(healthItem("Latest backup", "None yet", "bad"));
-  }
+function renderDetail(inc, after) {
+  const detail = renderIncident(inc, after, false);
+  detail.querySelector(":scope > .actions").remove(); // the panel above already has these buttons
+  return detail;
+}
+
+function renderOther(inc, after) {
+  const waiting = waitingSteps(inc).length;
+  return keepOpen(`other-${inc.id}`, el("details", { class: "other" },
+    el("summary", {},
+      el("strong", {}, `${inc.title}`),
+      severityChip(inc.severity),
+      el("span", { class: "muted" }, `${inc.node}${inc.risk_score === null ? "" : `, risk ${inc.risk_score}`}`),
+      waiting ? el("span", { class: "strong" }, `${waiting} ${waiting === 1 ? "step needs" : "steps need"} approval`) : null),
+    renderIncident(inc, after, false)));
+}
+
+// The page refreshes itself, so remember which details the reader has opened.
+const openDetails = new Set();
+function keepOpen(key, node) {
+  node.open = openDetails.has(key);
+  node.addEventListener("toggle", () => {
+    if (!node.isConnected) return;
+    if (node.open) openDetails.add(key); else openDetails.delete(key);
+  });
+  return node;
+}
+
+const HEALTH_PARTS = [
+  ["service", "Services", "running", "service"], ["url", "Websites", "answering", "website"],
+  ["file", "Protected files", "intact", "protected file"], ["database", "Databases", "healthy", "database"],
+  ["network", "Network links", "up", "network link"], ["storage", "Storage", "within limits", "storage area"],
+];
+
+function healthProblems(h) {
+  const list = HEALTH_PARTS.filter(([k]) => h[k] && h[k].bad)
+    .map(([k, , , word]) => `${h[k].bad} of ${h[k].total} ${word}${h[k].total === 1 ? "" : "s"} ${h[k].bad === 1 ? "needs" : "need"} attention`);
+  if (h.process && h.process.bad) list.push(`${h.process.bad} suspicious ${h.process.bad === 1 ? "process" : "processes"} found`);
+  return list;
+}
+
+function renderHealth(h, views, net) {
+  const problems = healthProblems(h);
+  $("health-problem").hidden = !problems.length;
+  $("health-problem").textContent = problems.join(". ");
+  const rows = HEALTH_PARTS.filter(([k]) => h[k] && h[k].total)
+    .map(([k, label, word]) => [label, `${h[k].ok} of ${h[k].total} ${word}`, h[k].bad > 0]);
+  rows.push(["Server connection", net, net === "Offline"]);
+  rows.push(["Suspicious processes", h.process && h.process.bad ? String(h.process.bad) : "None", !!(h.process && h.process.bad)]);
+  const ok = h.backup && h.backup.clean && h.backup.verify_ok !== false;
+  rows.push(["Latest backup", h.backup ? `${clock(h.backup.created_at).slice(0, 5)}, ${ok ? "clean and verified" : "check needed"}` : "None yet", !ok]);
   const next = views.map((v) => v.next_backup).filter(Boolean).sort()[0];
-  if (next) items.push(healthItem("Next scheduled backup", clock(next), "neutral"));
-  box.replaceChildren(...items.filter(Boolean));
+  if (next) rows.push(["Next backup", clock(next).slice(0, 5), false]);
+  $("health").replaceChildren(...rows.map(([label, value, bad]) => el("div", {}, el("dt", {}, label), el("dd", { class: bad ? "bad" : "" }, value))));
 }
 
-async function refresh() {
+function renderHazards(data) {
+  const box = $("hazards");
+  box.replaceChildren(...data.hazards_near.slice(0, 8).map((h) => el("div", { class: "hazard" },
+    el("div", {}, `${h.title}${h.verified ? "" : " (unverified)"}`),
+    el("div", { class: "muted small" }, `${h.distance_km} km from ${h.node}, ${h.severity}`))));
+  if (!data.hazards_near.length) box.append(el("p", {}, "No active hazards near your nodes."));
+  const down = ["usgs", "sachet"].filter((f) => data.feeds && data.feeds[f] && !data.feeds[f].ok);
+  if (down.length) {
+    box.append(el("p", { class: "k-log small" }, `Official alerts may be out of date: ${down.map((d) => d.toUpperCase()).join(" and ")} could not be reached.`));
+  }
+}
+
+const ROUTINE = /^(Telemetry Check|Log Ingestion|Recovery Script Ready)/;
+function renderFeed(lines) {
+  const feedKey = JSON.stringify(lines);
+  if (feedKey === lastFeedKey) return;
+  lastFeedKey = feedKey;
+  const recent = lines.filter((line) => !ROUTINE.test(line.text)).slice(-5).reverse();
+  $("activity").replaceChildren(...(recent.length ? recent.map((line) => el("li", {},
+    el("time", { datetime: line.ts, title: stamp(line.ts) }, clock(line.ts).slice(0, 5)), el("span", {}, line.text)))
+    : [el("li", { class: "muted" }, "Nothing beyond routine checks.")]));
+  const feed = $("feed");
+  const atEnd = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 40;
+  feed.replaceChildren(...lines.map((line) => el("div", { class: `k-${line.kind}` },
+    el("time", { datetime: line.ts }, stamp(line.ts)), ` ${line.text}`)));
+  if (!lines.length) feed.append(el("div", { class: "k-system" }, "Waiting for the first telemetry from a node."));
+  if (atEnd) feed.scrollTop = feed.scrollHeight;
+}
+
+let lastIncidentKey = "";
+function renderOpenIncidents(data, major, force) {
+  // Redraw only when something changed, so a button is never replaced while someone is using it.
+  const key = JSON.stringify([selectedNode, data.incidents], (k, v) => (k === "seconds_left" && v !== null ? Math.floor(v / 60) : v));
+  if (!force && key === lastIncidentKey) return;
+  lastIncidentKey = key;
+  const minor = data.incidents.filter((i) => i.severity === "LOW");
+  $("feature").replaceChildren(...major.slice(0, 1).map((i) => renderFeature(i, refresh)));
+  const box = $("other-incidents");
+  box.replaceChildren();
+  if (major.length > 1) box.append(el("h2", {}, "Also open"), ...major.slice(1).map((i) => renderOther(i, refresh)));
+  if (minor.length) {
+    box.append(keepOpen("minor", el("details", { class: "more" },
+      el("summary", {}, `${minor.length} minor ${minor.length === 1 ? "observation" : "observations"}, no action taken`),
+      minor.map((i) => renderOther(i, refresh)))));
+  }
+}
+
+async function refresh(force = false) {
   if ($("view-monitor").hidden) return;
   let data;
   try {
     data = await api(`/api/overview${nodeQuery()}`);
   } catch (error) {
-    $("monitoring").textContent = "CONNECTION LOST";
+    $("monitoring").textContent = "Connection lost";
     $("monitoring").className = "pill off";
     return;
   }
   updateNodes(data.nodes.map((n) => n.id));
   setAlertCount(data.unread_notifications);
 
-  $("monitoring").textContent = data.monitoring_active ? "● MONITORING ACTIVE" : "○ NO NODES REPORTING";
+  $("monitoring").textContent = data.monitoring_active ? "Monitoring active" : "No nodes reporting";
   $("monitoring").className = `pill ${data.monitoring_active ? "on" : "off"}`;
 
-  const views = data.nodes.filter((n) => !selectedNode || n.id === selectedNode).filter((n) => n.cpu !== null);
-  const mean = (key) => {
-    const vals = views.map((n) => n[key]).filter((v) => v !== null && v !== undefined);
-    return vals.length ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
-  };
-  const cpu = mean("cpu"), mem = mean("mem"), disk = mean("disk"), net = mean("net_ms");
-  $("cpu").textContent = cpu === null ? "--" : `${cpu.toFixed(1)}%`;
-  $("mem").textContent = mem === null ? "--" : `${mem.toFixed(1)}%`;
-  $("disk").textContent = disk === null ? "--" : `${disk.toFixed(1)}%`;
-  const online = views.filter((n) => n.online).length;
-  $("net").textContent = !views.length ? "--" : online < views.length ? "OFFLINE" : net === null ? "ONLINE" : `${net.toFixed(0)} ms`;
-  $("threat").textContent = data.threat.label;
-  $("threat").dataset.level = data.threat.level;
-  $("threat-tile").dataset.level = data.threat.level;
-  $("threat-risk").textContent = data.incidents.length ? `Highest risk score ${data.threat.risk}/100` : "";
-  renderHealth(data.health, views);
-
-  const simulating = views.filter((n) => n.mode !== "enforce");
-  $("sim-note").hidden = simulating.length === 0;
-  $("sim-note").textContent = "System-level actions (service restarts, network isolation) run as simulations on these nodes. "
-    + "Backups, restores and sandbox recovery run for real inside the protected folders.";
-
-  const list = $("incidents");
   const major = data.incidents.filter((i) => i.severity !== "LOW");
-  const low = data.incidents.filter((i) => i.severity === "LOW");
-  list.replaceChildren();
-  if (!data.nodes.length) {
-    list.append(el("p", { class: "quiet" }, "No nodes yet. Add one by following the setup guide, then start its agent."));
-  } else if (!data.incidents.length) {
-    list.append(el("p", { class: "quiet" }, "Nothing needs attention."));
-  } else {
-    list.append(...major.map((i) => renderIncident(i, refresh)));
-    if (low.length) {
-      list.append(el("details", {}, el("summary", { class: "muted" }, `${low.length} minor ${low.length === 1 ? "observation" : "observations"}, no action taken`),
-        ...low.map((i) => renderIncident(i, refresh))));
-    }
-  }
-  drawSeverity(data.incidents);
+  const [headline, subline] = briefing(data, major);
+  if ($("headline").textContent !== headline) $("headline").textContent = headline;
+  $("subline").textContent = subline;
+  const counts = Object.keys(SEVERITY_LABELS).map((l) => [l, data.incidents.filter((i) => i.severity === l).length]).filter(([, n]) => n);
+  const level = data.threat.level === "unknown" ? "No data yet" : `Threat level ${data.threat.level}`;
+  $("threat").textContent = counts.length
+    ? `${level}. Open incidents: ${counts.map(([l, n]) => `${n} ${SEVERITY_LABELS[l].toLowerCase()}`).join(", ")}.` : `${level}.`;
+  renderOpenIncidents(data, major, force === true);
+
+  const views = data.nodes.filter((n) => !selectedNode || n.id === selectedNode).filter((n) => n.cpu !== null);
+  const pings = views.map((n) => n.net_ms).filter((v) => v !== null && v !== undefined);
+  const online = views.filter((n) => n.online).length;
+  const net = !views.length ? "No data yet" : online < views.length ? "Offline"
+    : pings.length ? `${(pings.reduce((a, b) => a + b, 0) / pings.length).toFixed(0)} ms` : "Online";
+  renderHealth(data.health, views, net);
+
+  $("sim-note").hidden = !views.some((n) => n.mode !== "enforce");
+  $("sim-note").textContent = "Service restarts and network isolation are simulated on these nodes. "
+    + "Backups, restores and sandbox recovery run for real inside the protected folders.";
 
   const top = (views[0] && views[0].top_processes) || [];
   $("top-processes").tBodies[0].replaceChildren(...(top.length ? top.slice(0, 5).map((p) => el("tr", {},
     el("td", {}, p.name), el("td", {}, String(p.pid)), el("td", { class: "num" }, p.cpu.toFixed(1)), el("td", { class: "num" }, p.mem.toFixed(1))))
     : [el("tr", {}, el("td", { colspan: "4", class: "muted" }, "No process data yet"))]));
 
-  const hazards = $("hazards");
-  hazards.replaceChildren();
-  if (data.hazards_near.length) {
-    hazards.append(el("h2", {}, "Hazards near your nodes"));
-    for (const h of data.hazards_near.slice(0, 8)) {
-      hazards.append(el("div", { class: `hazard ${h.verified ? "" : "hazard-unverified"}` },
-        el("span", {}, `${h.title}${h.verified ? "" : " (unverified)"}`),
-        el("span", { class: "muted" }, `${h.distance_km} km from ${h.node}, ${h.severity}`)));
-    }
-  }
-  if (data.feeds) {
-    const down = ["usgs", "sachet"].filter((f) => data.feeds[f] && !data.feeds[f].ok);
-    if (down.length) {
-      hazards.append(el("p", { class: "k-log small" }, `Official alerts may be out of date: ${down.map((d) => d.toUpperCase()).join(" and ")} could not be reached.`));
-    }
-  }
-
-  const feedKey = JSON.stringify(data.feed);
-  if (feedKey !== lastFeedKey) {
-    lastFeedKey = feedKey;
-    const feed = $("feed");
-    const atEnd = feed.scrollHeight - feed.scrollTop - feed.clientHeight < 40;
-    feed.replaceChildren(...data.feed.map((line) => el("div", { class: `k-${line.kind}` },
-      el("time", { datetime: line.ts }, `[${stamp(line.ts)}]`), ` ${line.text}`)));
-    if (!data.feed.length) feed.append(el("div", { class: "k-system" }, "Waiting for the first telemetry from a node."));
-    if (atEnd) feed.scrollTop = feed.scrollHeight;
-  }
+  renderHazards(data);
+  renderFeed(data.feed);
   api(`/api/metrics?minutes=30${nodeQuery("&")}`).then((m) => drawLoad(m.points)).catch(() => {});
 }
 
@@ -566,14 +642,10 @@ async function loadRecovery() {
   const s = data.stats;
   const tile = (label, value, cls) => el("div", { class: `tile ${cls || ""}` }, el("span", { class: "tile-label" }, label), el("strong", { class: "value" }, String(value || 0)));
   $("recovery-stats").replaceChildren(
-    tile("STEPS DONE", s.done, "good"), tile("VERIFIED", s.verified, "good"), tile("FAILED", s.failed, s.failed ? "bad" : ""),
-    tile("WAITING FOR APPROVAL", s.awaiting_approval, s.awaiting_approval ? "warn" : ""), tile("REJECTED OR EXPIRED", (s.rejected || 0) + (s.expired || 0)));
+    tile("Steps done", s.done, "good"), tile("Verified", s.verified, "good"), tile("Failed", s.failed, s.failed ? "bad" : ""),
+    tile("Waiting for approval", s.awaiting_approval, s.awaiting_approval ? "warn" : ""), tile("Rejected or expired", (s.rejected || 0) + (s.expired || 0)));
   const rows = data.actions;
   $("recovery-table").tBodies[0].replaceChildren(...(rows.length ? rows.map((a) => {
-    const decide = (decision) => async () => {
-      try { await api(`/api/actions/${a.id}/${decision}`, { method: "POST" }); } catch (e) { flash(e.message, true); }
-      loadRecovery().catch(() => {});
-    };
     return el("tr", {},
       el("td", { class: "small" }, stamp(a.finished_at || a.created_at)),
       el("td", { class: "small" }, a.incident ? `#${a.incident} ${a.incident_title || ""}` : "Requested by an administrator"),
@@ -581,9 +653,7 @@ async function loadRecovery() {
       el("td", {}, chip(`${STATUS_NAMES[a.status] || a.status}${a.simulated ? ", simulated" : ""}`, `st ${a.status === "done" ? "ok" : a.status === "failed" ? "corrupted" : a.status === "awaiting_approval" ? "degraded" : "unknown"}`)),
       el("td", { class: "small" }, a.verified === true ? el("span", { class: "ok" }, "Verified. ") : a.verified === false ? el("span", { class: "bad" }, "Not verified. ") : null,
         a.verification || (a.status === "awaiting_approval" ? a.approval_reason : "")),
-      el("td", {}, a.status === "awaiting_approval" ? el("span", { class: "decide" },
-        el("button", { class: "small-btn approve", on: { click: decide("approve") } }, "Approve"),
-        el("button", { class: "small-btn", on: { click: decide("reject") } }, "Reject"))
+      el("td", {}, a.status === "awaiting_approval" ? decideButtons(a, () => loadRecovery().catch(() => {}))
         : a.incident ? el("button", { class: "link", on: { click: () => openRecoveryReport(a.incident) } }, "Report") : null));
   }) : [el("tr", {}, el("td", { colspan: "6", class: "muted" }, "No recovery steps yet."))]));
 }
@@ -611,7 +681,7 @@ async function loadSimulations() {
         await postJson("/api/simulations", { node, scenario: s.id });
         msg.className = "small ok";
         msg.textContent = s.id === "reset" ? `Reset requested on ${node}.`
-          : `${s.title} requested on ${node}. Open Monitor to watch the detection and recovery.`;
+          : `${s.title} requested on ${node}. Open Now to watch the detection and recovery.`;
         setTimeout(() => loadSimulations().catch(() => {}), 4000);
       } catch (e) {
         msg.className = "small bad";
@@ -808,13 +878,17 @@ const VIEWS = {
   reports: loadReports,
   compliance: loadCompliance,
 };
+// Pages that sit under another menu item.
+const GROUPS = { recovery: "incidents", compliance: "reports" };
 let currentView = "monitor";
 
 function show(view) {
   currentView = view;
   for (const name of Object.keys(VIEWS)) $(`view-${name}`).hidden = name !== view;
-  document.querySelectorAll(".tab").forEach((tab) => {
-    if (tab.dataset.view === view) tab.setAttribute("aria-current", "page");
+  const group = GROUPS[view] || view;
+  document.querySelectorAll(".subnav").forEach((nav) => { nav.hidden = nav.dataset.group !== group; });
+  document.querySelectorAll("[data-view]").forEach((tab) => {
+    if (tab.dataset.view === (tab.classList.contains("subtab") ? view : group)) tab.setAttribute("aria-current", "page");
     else tab.removeAttribute("aria-current");
   });
   Promise.resolve(VIEWS[view]()).catch(() => {});
@@ -823,7 +897,7 @@ function show(view) {
 function showLogin() { $("app").hidden = true; $("login").hidden = false; $("password").focus(); }
 function showApp() { $("login").hidden = true; $("app").hidden = false; show(currentView); }
 
-document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => show(tab.dataset.view)));
+document.querySelectorAll("[data-view]").forEach((tab) => tab.addEventListener("click", () => show(tab.dataset.view)));
 $("node-filter").addEventListener("change", (event) => {
   selectedNode = event.target.value;
   localStoreSet("node", selectedNode);

@@ -10,8 +10,8 @@ The project is split into three modules, one per team member. All three run toge
 
 ## What to show for each module
 
-**Module 1.** On the Monitor tab: the live CPU, memory, disk and network tiles, the health strip, the load chart and busiest processes. Each incident's category (natural, man-made or infrastructure), severity and risk score, with "How the risk score was worked out". Terminal demo without Docker: `.venv/bin/python scripts/module1_demo.py`.
+**Module 1.** On the Now page: the plain-sentence briefing, the Systems list, the load chart and busiest processes. Each incident's category (natural, man-made or infrastructure), severity and risk score, with "How the risk score was worked out". Terminal demo without Docker: `.venv/bin/python scripts/module1_demo.py`.
 
-**Module 2.** Run the file deletion, ransomware or database failure simulation, then show the recovery steps, the SHA-256 verification under each step, and the approval buttons. On Resources & backups: the backup catalogue in two locations, clean status and checksums. Files on disk: `data/backups/primary`, `data/backups/offsite`, `data/agent/state/quarantine` and `data/agent/state/evidence`. Terminal demo without Docker: `./scripts/module2_demo.sh`.
+**Module 2.** Run the file deletion, ransomware or database failure simulation, then show the recovery steps, the SHA-256 verification under each step, and the approval buttons. On the Systems page: the backup catalogue in two locations, clean status and checksums. Files on disk: `data/backups/primary`, `data/backups/offsite`, `data/agent/state/quarantine` and `data/agent/state/evidence`. Terminal demo without Docker: `./scripts/module2_demo.sh`.
 
 **Module 3.** The tabs themselves, the Alerts tab and the email inbox at http://localhost:8025, Acknowledge, the recovery report (view and download), the CERT-In draft, the incident history search, and the tamper check on the Compliance tab.

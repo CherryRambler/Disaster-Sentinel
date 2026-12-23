@@ -55,22 +55,22 @@ Your browser warns about the certificate because it is a local one. Continue pas
 
 ## The dashboard
 
-| Tab | What it shows |
+| Menu | What it shows |
 |---|---|
-| **Monitor** | Live CPU, memory, disk and network; the threat level and highest risk score; a health strip for services, websites, files, databases, network, storage, processes and backups; open incidents with category, severity, risk score, affected resources, recovery progress and approvals; a 30-minute load chart, incidents by severity, the busiest processes; nearby hazards; the activity log |
-| **Incidents** | Searchable incident history, filtered by status, severity, category and text |
-| **Resources & backups** | The backup catalogue for both locations with clean and checksum status; every health check; the availability history; buttons to back up now, verify backups, or accept the current files as correct |
-| **Recovery** | Every recovery step with its result and verification, totals, and approve or reject for waiting steps |
-| **Simulations** | Buttons for each disaster simulation, and recent runs |
+| **Now** | A plain sentence on what is happening and how many steps need approval; the most serious incident with its approvals, finished steps and CERT-In time left; other open incidents; the state of services, websites, files, databases, network, storage, processes and backups; a 30-minute load chart and the busiest processes; nearby hazards; the activity log |
+| **Incidents** → History | Searchable incident history, filtered by status, severity, category and text |
+| **Incidents** → Recovery steps | Every recovery step with its result and verification, totals, and approve or reject for waiting steps |
+| **Systems** | The backup catalogue for both locations with clean and checksum status; every health check; the availability history; buttons to back up now, verify backups, or accept the current files as correct |
+| **Reports** → Crisis reports | The AI damage assessment of a written report and photo |
+| **Reports** → Compliance | Tamper check of the audit log, CERT-In report drafts and deadlines, clock synchronisation |
+| **Drills** | Buttons for each disaster simulation, and recent runs |
 | **Alerts** | Every alert with severity, delivery by email or other channels, and acknowledgement |
-| **Crisis reports** | The AI damage assessment of a written report and photo |
-| **Compliance** | Tamper check of the audit log, CERT-In report drafts and deadlines, clock synchronisation |
 
-Each incident has **Acknowledge**, **View recovery report**, **Download recovery report**, **Download CERT-In draft** (for reportable types) and **Close incident**.
+Each incident has **Acknowledge**, **Recovery report**, **Download report**, **Download CERT-In draft** (for reportable types) and **Close incident**.
 
 ## Disaster simulations
 
-Every simulation changes only the sandbox in `data/sandbox`, or processes it starts itself. Run them from the **Simulations** tab, or from a terminal with `python3 scripts/simulate.py <name>`.
+Every simulation changes only the sandbox in `data/sandbox`, or processes it starts itself. Run them from the **Drills** page, or from a terminal with `python3 scripts/simulate.py <name>`.
 
 | Simulation | What it does | What the system does |
 |---|---|---|

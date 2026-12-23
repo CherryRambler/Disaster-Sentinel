@@ -5,7 +5,7 @@
     python3 scripts/simulate.py file_deletion
 
 The running agent notices the damage at its next check, usually within 10 seconds.
-The dashboard's Simulations tab does the same thing with a button.
+The dashboard's Drills page does the same thing with a button.
 """
 from __future__ import annotations
 
