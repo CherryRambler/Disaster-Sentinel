@@ -54,8 +54,9 @@ default SMTP_STARTTLS 0
 default ALERT_EMAIL_TO admin@sentinel.local
 default ALERT_EMAIL_FROM sentinel@sentinel.local
 # PostgreSQL cannot keep its data on a Windows folder, so it gets a Docker volume there.
-case "$(uname -s)" in
-  MINGW*|MSYS*|CYGWIN*) fill DB_DATA pgdata ;;
+# WSL calls itself Linux, but a project under /mnt/c is still on a Windows folder.
+case "$(uname -s):$PWD/" in
+  MINGW*|MSYS*|CYGWIN*|Linux:/mnt/[a-z]/*) fill DB_DATA pgdata ;;
 esac
 umask 022
 if [[ $added -gt 0 ]]; then
