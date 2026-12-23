@@ -1,0 +1,80 @@
+/* The guided demo on the Now page, and the folded system details below it. */
+.guide {
+    padding: 32px;
+    border-radius: 20px;
+    background: var(--soft);
+}
+
+.guide h2 {
+    margin-bottom: 6px;
+}
+
+.guide>p {
+    max-width: 62ch;
+}
+
+.guide .actions button:not(.primary) {
+    background: #dcebe7;
+}
+
+.guide-steps {
+    list-style: none;
+    margin: 24px 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    gap: 24px;
+}
+
+.guide-steps li {
+    padding-top: 12px;
+    border-top: 4px solid #c3d5d1;
+    overflow-wrap: anywhere;
+}
+
+.guide-steps li.done {
+    border-top-color: var(--green-text);
+}
+
+.guide-steps li.active {
+    border-top-color: var(--accent);
+}
+
+.guide-steps p {
+    margin: 4px 0 0;
+    color: var(--muted);
+}
+
+.guide-state {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.done .guide-state {
+    color: var(--green-text);
+}
+
+.active .guide-state {
+    color: var(--accent);
+}
+
+.page-help {
+    max-width: 62ch;
+    margin: -16px 0 28px;
+    color: var(--muted);
+}
+
+.system-details>summary {
+    font-size: 18px;
+}
+
+.system-details>.columns {
+    margin: 20px 0 48px;
+}
+
+@media (max-width: 600px) {
+    .guide {
+        padding: 24px 20px;
+    }
+}

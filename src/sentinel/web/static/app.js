@@ -307,12 +307,12 @@ const NUMBER_WORDS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven
 function waitingSteps(inc) { return inc.actions.filter((a) => a.status === "awaiting_approval"); }
 
 function briefing(data, major) {
-  if (!data.nodes.length) return ["No nodes yet.", "Add one by following the setup guide, then start its agent."];
-  if (!data.monitoring_active && !major.length) return ["No nodes are reporting.", "The figures below are the last ones received. Check that the agent is running."];
+  if (!data.nodes.length) return ["No computer is connected yet.", "Run ./run.sh in a terminal and keep it open. This page updates by itself."];
+  if (!data.monitoring_active && !major.length) return ["This computer has stopped reporting.", "Check that the terminal running ./run.sh is still open."];
   if (!major.length) {
     const problems = healthProblems(data.health);
     if (problems.length) return [`${problems[0]}.`, "No incident is open for this yet."];
-    return ["Nothing needs attention.", "Every node is being watched, and no incident above low severity is open."];
+    return ["Everything is working.", "Your computer is being watched. Any problem will appear here, with what to do about it."];
   }
   const top = major[0];
   const steps = (n, where) => ` ${NUMBER_WORDS[n] || n} ${n === 1 ? "step" : "steps"}${where} ${n === 1 ? "needs" : "need"} your approval.`;
@@ -347,7 +347,7 @@ function renderFeature(inc, after) {
         el("span", {}, stepName(a)),
         el("span", { class: "step-state" }, a.status === "done" ? `${clock(a.finished_at).slice(0, 5)}${a.simulated ? ", simulated" : ""}`
           : a.status === "pending" ? "Waiting" : (STATUS_NAMES[a.status] || a.status).split(",")[0]))))
-        : el("p", {}, inc.actions.length ? "Nothing has run yet." : "No automatic recovery applies to this incident.")),
+        : el("p", {}, inc.actions.length ? "Nothing has run yet." : "No repair has started yet.")),
     certin ? el("div", {}, el("div", { class: "figure" }, timeLeft(certin.seconds_left).replace(/ (left|overdue)$/, "")),
       el("p", {}, certin.seconds_left < 0 ? "overdue for the CERT-In report" : "left to send the CERT-In report"))
       : inc.actions.length ? el("div", {}, el("div", { class: "figure" }, `${inc.progress.done} of ${inc.progress.total}`), el("p", {}, "recovery steps finished"))
@@ -474,7 +474,7 @@ async function refresh(force = false) {
   updateNodes(data.nodes.map((n) => n.id));
   setAlertCount(data.unread_notifications);
 
-  $("monitoring").textContent = data.monitoring_active ? "Monitoring active" : "No nodes reporting";
+  $("monitoring").textContent = data.monitoring_active ? "Watching" : "Not connected";
   $("monitoring").className = `pill ${data.monitoring_active ? "on" : "off"}`;
 
   const major = data.incidents.filter((i) => i.severity !== "LOW");
@@ -513,7 +513,7 @@ function updateNodes(ids) {
   const filter = $("node-filter");
   const wanted = ["", ...ids].join("|");
   if (filter.dataset.options !== wanted) {
-    filter.replaceChildren(el("option", { value: "" }, "All nodes"), ...ids.map((n) => el("option", { value: n }, n)));
+    filter.replaceChildren(el("option", { value: "" }, "All computers"), ...ids.map((n) => el("option", { value: n }, n)));
     filter.dataset.options = wanted;
   }
   filter.value = selectedNode;
@@ -693,7 +693,7 @@ async function loadSimulations() {
           }
         }
       }
-    }, s.id === "reset" ? "Reset" : "Run simulation"))));
+    }, s.id === "reset" ? "Reset" : "Start drill"))));
   const titles = Object.fromEntries(data.scenarios.map((s) => [s.id, s.title]));
   $("sim-runs").replaceChildren(...(data.runs.length ? data.runs.map((r) => el("div", { class: "report-row" },
     el("div", { class: "row" }, el("strong", {}, `${titles[r.scenario] || r.scenario} on ${r.node}`),

@@ -6,14 +6,15 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Disaster Sentinel</title>
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/guide.css">
 </head>
 
 <body>
   <main id="login" class="login" hidden>
     <form id="login-form">
       <h1>Disaster Sentinel</h1>
-      <p class="muted small">Disaster monitoring, identification and recovery</p>
-      <label for="password">Operator password</label>
+      <p class="muted">Finds problems on your computer, repairs them from backups, and shows you what it did.</p>
+      <label for="password">Password (shown in the terminal where you started the project)</label>
       <input id="password" type="password" autocomplete="current-password" required>
       <button type="submit" class="primary">Sign in</button>
       <p id="login-error" class="error" role="alert"></p>
@@ -34,6 +35,7 @@
         <span id="monitoring" class="pill" role="status"></span>
         <select id="node-filter" aria-label="Choose a node"></select>
         <button class="tab" data-view="alerts">Alerts <span id="alert-count" class="count" hidden></span></button>
+        <button id="guide-open" class="tab">Guide</button>
         <button id="logout" class="tab">Sign out</button>
       </div>
     </header>
@@ -54,57 +56,63 @@
         <p id="subline" class="lead"></p>
         <p id="threat" class="threat"></p>
       </div>
+      <section id="guide" class="guide" aria-label="Guided demo" hidden></section>
       <div id="feature"></div>
       <div id="other-incidents" class="others"></div>
 
-      <div class="columns">
-        <div>
-          <h2>Systems</h2>
-          <p id="health-problem" class="bad strong" hidden></p>
-          <dl class="health" id="health"></dl>
-          <p id="sim-note" class="muted small" hidden></p>
+      <details class="more system-details">
+        <summary>Show system details</summary>
+        <div class="columns">
+          <div>
+            <h2>Systems</h2>
+            <p id="health-problem" class="bad strong" hidden></p>
+            <dl class="health" id="health"></dl>
+            <p id="sim-note" class="muted small" hidden></p>
+          </div>
+          <div class="wide">
+            <h2>Load, last 30 minutes</h2>
+            <div class="chart-box"><canvas id="load-chart" role="img"
+                aria-label="CPU, memory and disk use over the last 30 minutes"></canvas></div>
+            <p class="legend" id="load-legend"></p>
+            <details class="more">
+              <summary>Busiest processes</summary>
+              <table class="data" id="top-processes">
+                <thead>
+                  <tr>
+                    <th>Process</th>
+                    <th>PID</th>
+                    <th class="num">CPU %</th>
+                    <th class="num">Memory %</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </details>
+          </div>
         </div>
-        <div class="wide">
-          <h2>Load, last 30 minutes</h2>
-          <div class="chart-box"><canvas id="load-chart" role="img"
-              aria-label="CPU, memory and disk use over the last 30 minutes"></canvas></div>
-          <p class="legend" id="load-legend"></p>
-          <details class="more">
-            <summary>Busiest processes</summary>
-            <table class="data" id="top-processes">
-              <thead>
-                <tr>
-                  <th>Process</th>
-                  <th>PID</th>
-                  <th class="num">CPU %</th>
-                  <th class="num">Memory %</th>
-                </tr>
-              </thead>
-              <tbody></tbody>
-            </table>
-          </details>
-        </div>
-      </div>
 
-      <div class="columns">
-        <div>
-          <h2>Nearby hazards</h2>
-          <div id="hazards"></div>
+        <div class="columns">
+          <div>
+            <h2>Nearby hazards</h2>
+            <div id="hazards"></div>
+          </div>
+          <div class="wide">
+            <h2>Latest activity</h2>
+            <ol class="activity" id="activity"></ol>
+            <details class="more">
+              <summary>Full activity log</summary>
+              <div class="feed" id="feed" role="log" aria-label="Activity log" tabindex="0"></div>
+            </details>
+          </div>
         </div>
-        <div class="wide">
-          <h2>Latest activity</h2>
-          <ol class="activity" id="activity"></ol>
-          <details class="more">
-            <summary>Full activity log</summary>
-            <div class="feed" id="feed" role="log" aria-label="Activity log" tabindex="0"></div>
-          </details>
-        </div>
-      </div>
+      </details>
     </section>
 
     <!-- Incident history -->
     <section id="view-incidents" class="view" hidden>
       <h1>Incident history</h1>
+      <p class="page-help">An incident is one problem the system found. Open any row to see the cause, the repair and
+        the result.</p>
       <div class="panel">
         <form class="filters" id="incident-filters">
           <label>Status <select name="status">
@@ -136,6 +144,7 @@
     <!-- Resources and backups -->
     <section id="view-resources" class="view" hidden>
       <h1>Systems and backups</h1>
+      <p class="page-help">Everything being protected, and the copies used to repair it.</p>
       <div class="panel">
         <div class="row">
           <div>
@@ -227,8 +236,8 @@
     <section id="view-simulations" class="view" hidden>
       <h1>Drills</h1>
       <div class="panel">
-        <p class="muted">Each simulation damages only the demonstration sandbox on the chosen node, or records a
-          practice alert. Run one, then open Now to watch the system detect it, rate it, recover and verify.</p>
+        <p class="muted">A drill causes a safe, practice problem. Start one, then open Now to watch the system
+          deal with it. Drills only change a practice folder, never your own files.</p>
         <label for="sim-node">Node</label>
         <select id="sim-node"></select>
         <p id="sim-message" class="small" role="status"></p>
@@ -317,6 +326,7 @@
   </div>
   <script src="/static/vendor/chart.umd.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/guide.js"></script>
 </body>
 
 </html>

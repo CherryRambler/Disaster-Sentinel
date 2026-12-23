@@ -26,8 +26,7 @@ You need **Docker Desktop** and **Python 3.10 or newer**. On Windows, use Ubuntu
 sudo apt install -y openssl python3-venv
 git clone https://github.com/CherryRambler/Disaster-Sentinel.git
 cd Disaster-Sentinel
-chmod +x run.sh scripts/*.sh
-./run.sh
+bash run.sh
 ```
 
 The first start takes several minutes. When it finishes:
@@ -39,9 +38,9 @@ Keep the terminal open. Press **Ctrl+C** once to stop. Your data is kept.
 
 ## Try this first
 
-1. Open **Drills** and run **Accidental file deletion**.
-2. Go to **Now** and watch the system find the problem and fix it.
-3. Open **Incidents** to see what happened.
+1. Sign in and click **Start the demo** on the first screen.
+2. Watch the system find two deleted practice files, restore them and check them.
+3. Click **See the report**, then try the other problems under **Drills**.
 
 Drills only touch a practice folder, never your own files.
 

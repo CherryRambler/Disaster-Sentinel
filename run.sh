@@ -51,6 +51,7 @@ node_registered() {
 start() {
   check_docker
   command -v python3 >/dev/null || fail "python3 is missing. Run: sudo apt install -y python3 python3-venv"
+  chmod +x scripts/*.sh
   ./scripts/setup.sh >/dev/null
 
   say "Building the images (the first time takes several minutes)"
@@ -82,12 +83,15 @@ start() {
 
   cat <<INFO
 
-  Dashboard:  https://localhost:8443   (continue past the certificate warning)
-  Password:   $(grep '^OPERATOR_PASSWORD=' .env | cut -d= -f2)
-  Alert email inbox:  http://localhost:8025
-  Sandbox website:    http://127.0.0.1:8090
+  READY. Three steps to see it work:
 
-  Press Ctrl+C once to stop everything. Your data is kept.
+  1. Open       https://localhost:8443
+                (your browser warns about the local certificate, so choose to continue)
+  2. Sign in    $(grep '^OPERATOR_PASSWORD=' .env | cut -d= -f2)
+  3. Click      Start the demo
+
+  Keep this terminal open. Press Ctrl+C once to stop. Your data is kept.
+  Alert emails: http://localhost:8025   Practice website: http://127.0.0.1:8090
 
 INFO
   trap ':' INT
